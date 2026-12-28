@@ -22,6 +22,7 @@
 #include <microReticulum/Interface.h>
 #include <microReticulum/Identity.h>
 #include <microReticulum/Utilities/OS.h>
+#include <microReticulum/Utilities/Memory.h>
 #include <microReticulum/Bytes.h>
 #ifdef HAS_BME
 #include "BME680.h"
@@ -75,6 +76,55 @@ void add_interface_details(RNS::Bytes& content, const RNS::Interface& interface)
   content << "    \"bytes_sent\": " << std::to_string(interface.txbytes()) << ",\n";
   content << "    \"bytes_received\": " << std::to_string(interface.rxbytes()) << ",\n";
   content << "    \"queued_announces\": " << std::to_string(interface.announce_queue().size()) << ",\n";
+}
+
+// Block visitor for tlsf_walk_pool(), defined in microReticulum's Memory.cpp.
+void tlsf_mem_walker(void* ptr, size_t size, int used, void* user);
+
+// Appends one memory pool as a nested object. Pools that were never created on
+// this platform are skipped. Templated because Memory::pool_info is private.
+template <typename PoolInfo>
+void add_pool_details(RNS::Bytes& content, const char* name, const PoolInfo& pool) {
+  if (pool.tlsf == nullptr) return;
+  // Walk the pool before appending, so the page's own growth isn't counted
+  RNS::Utilities::Memory::tlsf_stats stats;
+  tlsf_walk_pool(tlsf_get_pool(pool.tlsf), tlsf_mem_walker, &stats);
+  unsigned freepct = (pool.buffer_size > 0) ? (unsigned)((double)stats.free_size / (double)pool.buffer_size * 100.0) : 0;
+  unsigned fragmented = (stats.free_size > 0) ? (unsigned)(100.0 - (double)stats.free_max_size / (double)stats.free_size * 100.0) : 0;
+  content << "  \"" << name << "\": {\n";
+  content << "    \"size\": " << std::to_string(pool.buffer_size) << ",\n";
+  content << "    \"used\": " << std::to_string(stats.used_size) << ",\n";
+  content << "    \"free\": " << std::to_string(stats.free_size) << ",\n";
+  content << "    \"freepct\": " << std::to_string(freepct) << ",\n";
+  content << "    \"maxalloc\": " << std::to_string(stats.free_max_size) << ",\n";
+  content << "    \"fragmented\": " << std::to_string(fragmented) << ",\n";
+  content << "    \"used_blocks\": " << std::to_string(stats.used_count) << ",\n";
+  content << "    \"free_blocks\": " << std::to_string(stats.free_count) << ",\n";
+  content << "    \"alloc_faults\": " << std::to_string(pool.alloc_fault) << ",\n";
+  content << "    \"free_faults\": " << std::to_string(pool.free_fault) << ",\n";
+  content << "  },\n";
+}
+
+// Appends one allocator as a nested object. Allocators that have never been
+// used (e.g. the default allocator where new/delete isn't overridden) are
+// skipped. Takes a copy so that building the page doesn't skew the figures.
+//
+// active_bytes is only passed for the container allocator: the default
+// allocator can't know the size on an unsized delete, so its alloc_size only
+// ever drifts upward and would be misleading here.
+template <typename AllocatorInfo>
+void add_allocator_details(RNS::Bytes& content, const char* name, const AllocatorInfo info, bool has_active_bytes) {
+  if (info.alloc_count == 0) return;
+  content << "  \"" << name << "\": {\n";
+  content << "    \"active_count\": " << std::to_string(info.alloc_count - info.free_count) << ",\n";
+  if (has_active_bytes) content << "    \"active_bytes\": " << std::to_string(info.alloc_size) << ",\n";
+  content << "    \"min_size\": " << std::to_string(info.min_alloc_size) << ",\n";
+  content << "    \"max_size\": " << std::to_string(info.max_alloc_size) << ",\n";
+  content << "    \"alloc_count\": " << std::to_string(info.alloc_count) << ",\n";
+  content << "    \"free_count\": " << std::to_string(info.free_count) << ",\n";
+  content << "    \"alloc_faults\": " << std::to_string(info.alloc_fault) << ",\n";
+  content << "    \"free_faults\": " << std::to_string(info.free_fault) << ",\n";
+  content << "  },\n";
 }
 
 // Request handler for NomadNet pages. Signature is fixed by
@@ -180,10 +230,17 @@ RNS::Bytes serve_page(
       	content << "}";
       }
       else if (category == "pool") {
-        content = "NOT YET IMPLEMENTED\n";
+        content = "{\n";
+        add_pool_details(content, "heap_pool", RNS::Utilities::Memory::heap_pool_info);
+        add_pool_details(content, "psram_pool", RNS::Utilities::Memory::psram_pool_info);
+        add_pool_details(content, "altheap_pool", RNS::Utilities::Memory::altheap_pool_info);
+        content << "}";
       }
       else if (category == "alloc") {
-        content = "NOT YET IMPLEMENTED\n";
+        content = "{\n";
+        add_allocator_details(content, "default", RNS::Utilities::Memory::default_allocator_info, false);
+        add_allocator_details(content, "container", RNS::Utilities::Memory::container_allocator_info, true);
+        content << "}";
       }
       else if (category == "store") {
         uint32_t destination_path_responses = 0;

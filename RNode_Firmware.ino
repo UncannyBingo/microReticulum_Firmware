@@ -1129,16 +1129,17 @@ printf("[init] op_mode: %U\n", op_mode);
           "node"
         );
 
-        // Register the page handler. ALLOW_ALL because page browsing is open
-        // to anyone who can reach the node, just like a Python NomadNet
-        // node's default policy.
-        //nomadnet_destination.register_request_handler("/page/index.mu", serve_page, RNS::Type::Destination::ALLOW_LIST, RNS::Transport::remote_management_allowed());
+        // Register the page handler. The index is open to anyone who can
+        // reach the node. The admin menu is too, but serve_page only shows it
+        // to allowed identities and tells everyone else to identify. The
+        // pages it links to are refused outright to anyone not on the list.
         nomadnet_destination.register_request_handler("/page/index.mu", serve_page, RNS::Type::Destination::ALLOW_ALL);
+        nomadnet_destination.register_request_handler("/page/admin.mu", serve_page, RNS::Type::Destination::ALLOW_ALL);
         nomadnet_destination.register_request_handler("/page/stack.mu", serve_page, RNS::Type::Destination::ALLOW_LIST, RNS::Transport::remote_management_allowed());
         nomadnet_destination.register_request_handler("/page/device.mu", serve_page, RNS::Type::Destination::ALLOW_LIST, RNS::Transport::remote_management_allowed());
 #ifdef HAS_BME
         if (BME680::bme_installed) {
-          nomadnet_destination.register_request_handler("/page/telemetry.mu", serve_page, RNS::Type::Destination::ALLOW_ALL);
+          nomadnet_destination.register_request_handler("/page/telemetry.mu", serve_page, RNS::Type::Destination::ALLOW_LIST, RNS::Transport::remote_management_allowed());
         }
 #endif
 

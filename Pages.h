@@ -18,6 +18,7 @@
 #include <Arduino.h>
 
 #include "Config.h"
+#include "ShaolinkPage.h"
 
 #include <microReticulum/Interface.h>
 #include <microReticulum/Identity.h>
@@ -127,6 +128,12 @@ void add_allocator_details(RNS::Bytes& content, const char* name, const Allocato
   content << "  },\n";
 }
 
+// True if the visitor has identified and is on the remote management allowed
+// list, which is the same list that guards the stats pages.
+bool is_admin(const RNS::Identity& remote_identity) {
+  return remote_identity && RNS::Transport::remote_management_allowed().count(remote_identity.hash()) > 0;
+}
+
 // Request handler for NomadNet pages. Signature is fixed by
 // RNS::RequestHandler::response_generator (see src/Destination.h).
 //
@@ -166,6 +173,22 @@ RNS::Bytes serve_page(
   {
     RNS::Bytes content;
     if (path == "/page/index.mu") {
+      content = SHAOLINK_PAGE;
+    }
+    // Registered as ALLOW_ALL and checked here, because a request refused by
+    // the library gets no reply and leaves the visitor's browser waiting.
+    else if (path == "/page/admin.mu" && !is_admin(remote_identity)) {
+      content = "> Admin\n\n";
+      if (remote_identity) {
+        content << "This identity isn't on this node's allowed list:\n\n";
+        content << remote_identity.hash().toHex() << "\n";
+      }
+      else {
+        content << "You need to identify yourself to see this page. Turn on identification for this node in your browser, then reconnect and reload.\n";
+      }
+      content << "\n`[Back`:/page/index.mu]\n";
+    }
+    else if (path == "/page/admin.mu") {
       content = "> microReticulum Stats\n\n";
       content << ">> Memory\n";
       content << "`!`[• Heap Memory`:/page/stack.mu`c=heap]`\n";
@@ -183,8 +206,7 @@ RNS::Bytes serve_page(
         content << "`!`[• Telemetry`:/page/telemetry.mu]`\n";
       }
 #endif
-      if (remote_identity) content << "\n🛡️ Verified identity: " << remote_identity.hash().toHex() << "\n";
-      else content << "\n⚠️ Unknown identity. Identity must be provided for access to this site.\n";
+      content << "\n🛡️ Verified identity: " << remote_identity.hash().toHex() << "\n";
     }
     else if (path == "/page/stack.mu") {
   	  if (category == "heap") {

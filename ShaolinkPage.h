@@ -34,19 +34,19 @@ static const char SHAOLINK_PAGE[] = R"MU(`c
 ╚══════╝╚═╝  ╚═╝╚═╝  ╚═╝ ╚═════╝ ╚══════╝╚═╝╚═╝  ╚═══╝╚═╝  ╚═╝
 `a
 
-> An off-grid communications network for central Lisbon
+> An off-grid communications network for Lisbon
 
-In April 2025 the power went out across Iberia and took most of our communications with it. This year people filled the streets over housing. Both times, Lisbon needed a network that doesn't depend on the grid or on the goodwill of corporations or the authorities.
+The April 2025 blackout took our ability to communicate with it. The 2026 housing protests needed a secure channel for communication. Lisbon needs a network independent of the grid, the goodwill of corporations, or the authorities.
 
 > What it is
 
-Shaolink is a set of small solar- and battery-powered radios on rooftops that pass messages across the city. It runs on Reticulum, an open, cryptographically secure protocol, so there is no company behind it, no account to create, and no way to spy on your messages.
+Shaolink is a set of small solar-powered radios that pass messages across the city. It runs on Reticulum, an open, cryptographically secure protocol.
 
 > Who you have to trust
 
 Messages are encrypted from end to end, so the radios that carry them can't read them. They don't even know who they're from.
 
-`!`[Read more about Shaolink`da09740ae9bc2ccb95f7502cd6015500:/page/index.mu]`!
+`!`_`[Read more about Shaolink`da09740ae9bc2ccb95f7502cd6015500:/page/index.mu]`_`!
 
-`[Admin`:/page/admin.mu]
+`_`[Admin`:/page/admin.mu]`_
 )MU";

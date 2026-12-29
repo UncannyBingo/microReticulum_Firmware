@@ -46,7 +46,7 @@ Shaolink is a set of small solar-powered radios that pass messages across the ci
 
 Messages are encrypted from end to end, so the radios that carry them can't read them. They don't even know who they're from.
 
-`!`_`[Read more about Shaolink`da09740ae9bc2ccb95f7502cd6015500:/page/index.mu]`_`!
+`!`_`[Read more about Shaolink`d35f45c69e19272d9687b92d68b9daf1:/page/index.mu]`_`!
 
 `_`[Admin`:/page/admin.mu]`_
 )MU";

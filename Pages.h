@@ -128,6 +128,78 @@ void add_allocator_details(RNS::Bytes& content, const char* name, const Allocato
   content << "  },\n";
 }
 
+#ifdef HAS_MAP_LISTING
+// Saves the submitted map listing. Returns what is wrong, or nothing if saved.
+std::string save_map_listing(bool listed, const std::string& name, const std::string& latitude, const std::string& longitude, const std::string& height) {
+  using RNS::Provisioning::Value;
+  double lat = 0, lon = 0, high = 0;
+  if (!MapAnnounce::validName(name)) return "The name can be up to 40 plain characters, without accents, ` or angle brackets.";
+  if (!latitude.empty() && !MapAnnounce::parseNumber(latitude, -90, 90, lat)) return "Latitude must be a number from -90 to 90, such as 38.7139.";
+  if (!longitude.empty() && !MapAnnounce::parseNumber(longitude, -180, 180, lon)) return "Longitude must be a number from -180 to 180, such as -9.1334.";
+  if (!height.empty() && !MapAnnounce::parseNumber(height, -4000, 10000, high)) return "Height must be a number of metres from -4000 to 10000.";
+  if (latitude.empty() != longitude.empty()) return "Set both latitude and longitude.";
+  if (listed && lat == 0 && lon == 0) return "Set a location before listing this node.";
+
+  auto& settings = RNS::Provisioning::Provisioner::instance();
+  bool ok = settings.field(PROV_NS_MAP, PROV_MAP_LISTED, Value(listed))
+    && settings.field(PROV_NS_MAP, PROV_MAP_NAME, Value(name))
+    && settings.field(PROV_NS_MAP, PROV_MAP_LATITUDE, Value(lat))
+    && settings.field(PROV_NS_MAP, PROV_MAP_LONGITUDE, Value(lon))
+    && settings.field(PROV_NS_MAP, PROV_MAP_HEIGHT, Value(high));
+  if (!ok) {
+    settings.discard(PROV_NS_MAP);
+    return "The node refused these settings.";
+  }
+  if (!settings.commit(PROV_NS_MAP)) return "The settings are in use but couldn't be stored, so a restart will lose them.";
+  return "";
+}
+
+// The map listing form. Submitting it reloads the page with the fields.
+void add_map_page(RNS::Bytes& content, const std::map<String, String>& params) {
+  auto param = [&](const char* key) {
+    auto iter = params.find(key);
+    std::string value = (iter != params.end()) ? iter->second.c_str() : "";
+    size_t first = value.find_first_not_of(" \t\r\n");
+    if (first == std::string::npos) return std::string();
+    return value.substr(first, value.find_last_not_of(" \t\r\n") - first + 1);
+  };
+
+  bool listed = map_listed;
+  std::string name = map_name;
+  std::string latitude = MapListing::hasLocation() ? MapAnnounce::formatNumber(map_latitude) : "";
+  std::string longitude = MapListing::hasLocation() ? MapAnnounce::formatNumber(map_longitude) : "";
+  std::string height = (map_height != 0) ? MapAnnounce::formatNumber(map_height) : "";
+
+  content << "> Map Listing\n\n";
+  if (params.count("var_save")) {
+    // Show what was typed, so a mistake can be corrected without starting over
+    listed    = !param("field_listed").empty();
+    name      = param("field_name");
+    latitude  = param("field_lat");
+    longitude = param("field_lon");
+    height    = param("field_height");
+    std::string problem = save_map_listing(listed, name, latitude, longitude, height);
+    if (problem.empty()) content << "Saved.\n\n";
+    else content << "`!Not saved:`! " << problem << "\n\n";
+  }
+  content << MapListing::status() << "\n\n";
+
+  // Only characters that can't break out of the form go back into it
+  auto field = [&](const char* label, const char* id, const std::string& value) {
+    content << label << "`<30|" << id << "`";
+    for (char c : value) if (MapAnnounce::validNameChar(c)) content << std::string(1, c);
+    content << ">\n";
+  };
+  content << "`<?|listed|yes" << (listed ? "|*" : "") << "`Show this node on public maps>\n\n";
+  field("Name       ", "name", name);
+  field("Latitude   ", "lat", latitude);
+  field("Longitude  ", "lon", longitude);
+  field("Height (m) ", "height", height);
+  content << "\nAnyone can see the location. Without a name, the NomadNet name is used.\n\n";
+  content << "`!`[Save`:/page/map.mu`*|save=1]`!   `[Refresh`:/page/map.mu]   `[Admin`:/page/admin.mu]\n";
+}
+#endif
+
 // True if the visitor has identified and is on the remote management allowed
 // list, which is the same list that guards the stats pages.
 bool is_admin(const RNS::Identity& remote_identity) {
@@ -151,10 +223,10 @@ RNS::Bytes serve_page(
 ) {
 
 	std::string category;
+	std::map<String, String> params;
 	{
 		MsgPack::Unpacker u;
 		u.feed(data.data(), data.size());
-		std::map<String, String> params;
 		if (u.isMap()) {
 			u.deserialize(params);
 			for (const auto& [key, value] : params) {
@@ -201,6 +273,9 @@ RNS::Bytes serve_page(
       content << ">> Device\n";
       content << "`!`[• General`:/page/device.mu`c=general]`\n";
       content << "`!`[• Interface`:/page/device.mu`c=interfaces]`\n";
+#ifdef HAS_MAP_LISTING
+      content << "`!`[• Map Listing`:/page/map.mu]`\n";
+#endif
 #ifdef HAS_BME
       if (BME680::bme_installed) {
         content << "`!`[• Telemetry`:/page/telemetry.mu]`\n";
@@ -377,6 +452,11 @@ RNS::Bytes serve_page(
         content = "CATEGORY NOT FOUND\n";
       }
     }
+#ifdef HAS_MAP_LISTING
+    else if (path == "/page/map.mu") {
+      add_map_page(content, params);
+    }
+#endif
 #ifdef HAS_BME
     else if (path == "/page/telemetry.mu") {
       if (!BME680::bme.performReading()) {

@@ -49,6 +49,7 @@
 #define PROV_NS_IFACE_UDP       106
 #define PROV_NS_METRICS_ADDRS   107
 #define PROV_NS_METRICS_DEV     108
+#define PROV_NS_MAP             109
 
 #define PROV_GENERAL_KISS_LOG        1
 #define PROV_GENERAL_LORA_MODE       2
@@ -57,6 +58,12 @@
 #define PROV_GENERAL_NOMADNET_NAME   5
 #define PROV_GENERAL_GPIO0           6
 #define PROV_GENERAL_GPIO1           7
+
+#define PROV_MAP_LISTED         1
+#define PROV_MAP_NAME           2
+#define PROV_MAP_LATITUDE       3
+#define PROV_MAP_LONGITUDE      4
+#define PROV_MAP_HEIGHT         5
 
 #define PROV_METRICS_TRANS_ID   1
 #define PROV_METRICS_PROBE_DST  2

@@ -39,7 +39,8 @@ class ShaolinkPageTest(unittest.TestCase):
         self.assertEqual([len(r) for r in rows], [62] * 6)
 
     def test_links(self):
-        self.assertIn("`da09740ae9bc2ccb95f7502cd6015500:/page/index.mu]", self.page)
+        # Read more: any node address, as long as it is a complete one
+        self.assertRegex(self.page, r"`[0-9a-f]{32}:/page/index\.mu\]")
         self.assertIn("`:/page/admin.mu]", self.page)
 
     def test_formatting_is_closed(self):

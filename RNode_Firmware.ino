@@ -24,6 +24,10 @@
 #include "UDPInterface.h"
 #endif
 #ifdef URTN_STATS_PAGES
+#if defined(HAS_PROVISIONING) && defined(LORA_TRANSPORT)
+#define HAS_MAP_LISTING
+#include "MapListing.h"
+#endif
 #include "Pages.h"
 #endif
 #endif // HAS_RNS
@@ -1137,6 +1141,9 @@ printf("[init] op_mode: %U\n", op_mode);
         nomadnet_destination.register_request_handler("/page/admin.mu", serve_page, RNS::Type::Destination::ALLOW_ALL);
         nomadnet_destination.register_request_handler("/page/stack.mu", serve_page, RNS::Type::Destination::ALLOW_LIST, RNS::Transport::remote_management_allowed());
         nomadnet_destination.register_request_handler("/page/device.mu", serve_page, RNS::Type::Destination::ALLOW_LIST, RNS::Transport::remote_management_allowed());
+#ifdef HAS_MAP_LISTING
+        nomadnet_destination.register_request_handler("/page/map.mu", serve_page, RNS::Type::Destination::ALLOW_LIST, RNS::Transport::remote_management_allowed());
+#endif
 #ifdef HAS_BME
         if (BME680::bme_installed) {
           nomadnet_destination.register_request_handler("/page/telemetry.mu", serve_page, RNS::Type::Destination::ALLOW_LIST, RNS::Transport::remote_management_allowed());
@@ -1153,6 +1160,10 @@ printf("[init] op_mode: %U\n", op_mode);
         }
       }
 #endif // URTN_STATS_PAGES
+
+#ifdef HAS_MAP_LISTING
+      MapListing::begin();
+#endif
 
       HEAD("RNS is READY!", RNS::LOG_TRACE);
       if (op_mode == MODE_TNC) {
@@ -2676,6 +2687,9 @@ void loop() {
     catch (std::exception& e) {
       ERRORF("RNS loop failed: %s", e.what());
     }
+#ifdef HAS_MAP_LISTING
+    MapListing::loop();
+#endif
   }
 #endif
 

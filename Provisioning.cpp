@@ -75,6 +75,13 @@ extern bool kiss_framed_logs;
 extern bool nomadnet_enabled;
 extern RNS::Destination nomadnet_destination;
 extern char nomadnet_name[64];
+#if defined(URTN_STATS_PAGES) && defined(LORA_TRANSPORT)
+extern bool map_listed;
+extern char map_name[41];
+extern double map_latitude;
+extern double map_longitude;
+extern double map_height;
+#endif
 extern float battery_voltage;
 extern float battery_percent;
 extern uint8_t battery_state;
@@ -250,6 +257,28 @@ static void register_provisioning_namespaces() {
 
   general
     .end();   // close "General"
+
+#if defined(URTN_STATS_PAGES) && defined(LORA_TRANSPORT)
+  // ----- Map listing namespace (see MapListing.h) -----
+  Provisioner::instance()
+    .register_namespace("Map Listing", PROV_NS_MAP)
+      .field_bool("Listed", PROV_MAP_LISTED, FF_LIVE_APPLY, map_listed,
+        [](const Value& v) { map_listed = v.as_bool(); return true; },
+        []() { return map_listed; })
+      .field_string("Name", PROV_MAP_NAME, FF_LIVE_APPLY, map_name, sizeof(map_name)-1,
+        [](const Value& v) { snprintf(map_name, sizeof(map_name), "%s", v.as_string().c_str()); return true; },
+        []() { return map_name; })
+      .field_float("Latitude", PROV_MAP_LATITUDE, FF_LIVE_APPLY, map_latitude, -90.0, 90.0,
+        [](const Value& v) { map_latitude = v.as_float(); return true; },
+        []() { return map_latitude; })
+      .field_float("Longitude", PROV_MAP_LONGITUDE, FF_LIVE_APPLY, map_longitude, -180.0, 180.0,
+        [](const Value& v) { map_longitude = v.as_float(); return true; },
+        []() { return map_longitude; })
+      .field_float("Height (m)", PROV_MAP_HEIGHT, FF_LIVE_APPLY, map_height, -4000.0, 10000.0,
+        [](const Value& v) { map_height = v.as_float(); return true; },
+        []() { return map_height; })
+      .end();
+#endif
 
   // ----- Metrics namespace -----
   //

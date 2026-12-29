@@ -23,6 +23,21 @@
 #if defined(UDP_TRANSPORT)
 #include "UDPInterface.h"
 #endif
+#if MCU_VARIANT == MCU_NRF52
+#include <cxxabi.h>
+#include <typeinfo>
+// Replaces the C++ library's handler for uncaught exceptions. That one prints a
+// readable type name, which pulls in a demangler that takes a lot of the flash.
+// This prints the raw name instead (c++filt -t decodes it).
+namespace __gnu_cxx {
+  void __verbose_terminate_handler() {
+    const std::type_info* type = abi::__cxa_current_exception_type();
+    printf("terminate called: %s\r\n", type ? type->name() : "no exception");
+    abort();
+  }
+}
+#endif
+
 #ifdef URTN_STATS_PAGES
 #if defined(HAS_PROVISIONING) && defined(LORA_TRANSPORT)
 #define HAS_MAP_LISTING

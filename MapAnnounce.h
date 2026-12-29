@@ -23,7 +23,6 @@
 #include <HKDF.h>
 
 #include <stdint.h>
-#include <stdlib.h>
 #include <string.h>
 #include <string>
 
@@ -54,24 +53,24 @@ struct Info {
   uint8_t     cr = 0;
 };
 
-// Just enough msgpack for packInfo()
-inline void packKey(std::string& out, uint8_t key) {
+// Just enough msgpack for packInfo(). Kept out of line to save flash.
+__attribute__((noinline)) inline void packKey(std::string& out, uint8_t key) {
   if (key > 0x7f) out += (char)0xcc;
   out += (char)key;
 }
-inline void packString(std::string& out, uint8_t key, const std::string& value) {
+__attribute__((noinline)) inline void packString(std::string& out, uint8_t key, const std::string& value) {
   packKey(out, key);
   if (value.size() < 32) out += (char)(0xa0 | value.size());
   else { out += (char)0xd9; out += (char)value.size(); }
   out += value;
 }
-inline void packUint(std::string& out, uint8_t key, uint32_t value) {
+__attribute__((noinline)) inline void packUint(std::string& out, uint8_t key, uint32_t value) {
   packKey(out, key);
   if (value < 128) { out += (char)value; return; }
   out += (char)0xce;
   for (int shift = 24; shift >= 0; shift -= 8) out += (char)(value >> shift);
 }
-inline void packDouble(std::string& out, uint8_t key, double value) {
+__attribute__((noinline)) inline void packDouble(std::string& out, uint8_t key, double value) {
   uint64_t bits;
   static_assert(sizeof(bits) == sizeof(value), "double must be 64 bits");
   memcpy(&bits, &value, sizeof(bits));
@@ -172,21 +171,29 @@ inline bool announceDue(uint64_t uptime_ms, bool announced, uint64_t since_ms, b
   return since_ms >= (changed ? MIN_INTERVAL_MS : INTERVAL_MS);
 }
 
-// Reads a plain decimal number, with a point or a comma
+// Reads a plain decimal number, with a point or a comma. Up to 15 digits, which
+// a double holds exactly. Avoids strtod, which costs 5 KB of flash.
 inline bool parseNumber(const std::string& text, double min, double max, double& value) {
   size_t first = text.find_first_not_of(" \t\r\n");
   if (first == std::string::npos) return false;
   std::string number = text.substr(first, text.find_last_not_of(" \t\r\n") - first + 1);
-  bool point = false, digit = false;
+  bool point = false, negative = false;
+  int digits = 0;
+  uint64_t whole = 0, scale = 1;
   for (size_t i = 0; i < number.size(); i++) {
-    char& c = number[i];
-    if (c >= '0' && c <= '9') digit = true;
-    else if ((c == '.' || c == ',') && !point) { c = '.'; point = true; }
-    else if ((c == '-' || c == '+') && i == 0) {}
+    char c = number[i];
+    if (c >= '0' && c <= '9') {
+      if (++digits > 15) return false;
+      whole = whole * 10 + (c - '0');
+      if (point) scale *= 10;
+    }
+    else if ((c == '.' || c == ',') && !point) point = true;
+    else if ((c == '-' || c == '+') && i == 0) negative = (c == '-');
     else return false;
   }
-  if (!digit) return false;
-  double parsed = strtod(number.c_str(), nullptr);
+  if (digits == 0) return false;
+  double parsed = (double)whole / (double)scale;
+  if (negative) parsed = -parsed;
   if (parsed < min || parsed > max) return false;
   value = parsed;
   return true;

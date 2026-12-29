@@ -117,7 +117,7 @@ class MapAnnounceTest(unittest.TestCase):
         for text, want in {"38.7139": "38.7139", "38,7139": "38.7139", " -9.1334 ": "-9.1334", "+5": "5", "0": "0",
                            "-0.05": "-0.05", "90": "90", ".5": "0.5"}.items():
             self.assertEqual(self.run_cpp("number", text, -90, 90).decode(), want, text)
-        for text in ["", " ", "38.7N", "nan", "inf", "0x10", "1e1", "90.1", "-91", "1.2.3", "1,2.3", "-", "4 5", "--4"]:
+        for text in ["", " ", "38.7N", "nan", "inf", "0x10", "1e1", "90.1", "-91", "1.2.3", "1,2.3", "-", "4 5", "--4", "1.0000000000000001"]:
             self.assertEqual(self.run_cpp("number", text, -90, 90), b"bad", text)
 
     def test_names(self):

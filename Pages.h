@@ -395,6 +395,9 @@ RNS::Bytes serve_page(
   	  if (category == "general") {
         content = "{\n";
         content << "  \"firmware_version\": \"" << std::to_string(MAJ_VERS) << "." << std::to_string(MIN_VERS) << "\",\n";
+#if MCU_VARIANT == MCU_NRF52
+        content << "  \"last_restart\": \"" << Diagnostics::restartReason() << "\",\n";
+#endif
         content << "  \"battery_voltage\": " << std::to_string((float)((uint16_t)(battery_voltage*100)) / 100.0) << ",\n";
         content << "  \"battery_percent\": " << std::to_string(((uint8_t)battery_percent)) << ",\n";
         content << "  \"battery_state\": \"";

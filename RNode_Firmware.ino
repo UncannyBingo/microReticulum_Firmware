@@ -26,6 +26,7 @@
 #if MCU_VARIANT == MCU_NRF52
 #include <cxxabi.h>
 #include <typeinfo>
+#include "Diagnostics.h"
 // Replaces the C++ library's handler for uncaught exceptions. That one prints a
 // readable type name, which pulls in a demangler that takes a lot of the flash.
 // This prints the raw name instead (c++filt -t decodes it).
@@ -33,6 +34,7 @@ namespace __gnu_cxx {
   void __verbose_terminate_handler() {
     const std::type_info* type = abi::__cxa_current_exception_type();
     printf("terminate called: %s\r\n", type ? type->name() : "no exception");
+    Diagnostics::noteRestart(Diagnostics::RESTART_CRASH);
     abort();
   }
 }
@@ -264,6 +266,9 @@ RNS::Interface udp_interface(RNS::Type::NONE);
 #endif  // HAS_RNS
 // CBA logger callback
 void on_log(const char* msg, RNS::LogLevel level) {
+#if defined(HAS_RNS) && MCU_VARIANT == MCU_NRF52
+  struct Note { const char* msg; ~Note() { Diagnostics::checkLog(msg); } } note{msg};   // once the message is written
+#endif
   if (kiss_framed_logs) {
     // Compose "<timestamp> [<level>] <msg>" into a stack buffer to avoid
     // String heap allocation. 256 bytes covers the longest practical line.
@@ -485,6 +490,10 @@ void dump_filesystem(const char* basepath, uint8_t level = 0, uint8_t max_level 
 #endif
 
 void setup() {
+
+#if defined(HAS_RNS) && MCU_VARIANT == MCU_NRF52
+  Diagnostics::begin();
+#endif
 
   // Initialise serial communication
   memset(serialBuffer, 0, sizeof(serialBuffer));
@@ -1081,6 +1090,9 @@ void setup() {
 
       //reticulum.clear_caches();
 
+#ifdef URTN_DIAGNOSTICS
+      Diagnostics::snapshot("before-rns", true);
+#endif
       HEAD("Starting RNS...\r\n", RNS::LOG_VERBOSE);
 #if defined(RNS_MEM_LOG)
       RNS::loglevel(RNS::LOG_MEM);
@@ -1111,6 +1123,9 @@ printf("[init] op_mode: %U\n", op_mode);
         reticulum.transport_enabled(false);
       }
       reticulum.start();
+#ifdef URTN_DIAGNOSTICS
+      Diagnostics::snapshot("started", true);
+#endif
 
       // Set loop callback only after the Reticulum instance is started
       // (to avoid looping without a completely initialized instance)
@@ -1178,6 +1193,9 @@ printf("[init] op_mode: %U\n", op_mode);
 
 #ifdef HAS_MAP_LISTING
       MapListing::begin();
+#endif
+#ifdef URTN_DIAGNOSTICS
+      Diagnostics::snapshot("ready", true);
 #endif
 
       HEAD("RNS is READY!", RNS::LOG_TRACE);
@@ -1701,6 +1719,9 @@ void transmit(uint16_t size) {
               if (native_config::g_config.reboot_on_tx_failure) { hard_reset(); }
               else { LoRa->receive(); return; }
             #else
+              #if defined(HAS_RNS) && MCU_VARIANT == MCU_NRF52
+                Diagnostics::noteRestart(Diagnostics::RESTART_RADIO);
+              #endif
               hard_reset();
             #endif
           }
@@ -1721,6 +1742,9 @@ void transmit(uint16_t size) {
           if (native_config::g_config.reboot_on_tx_failure) { hard_reset(); }
           else { LoRa->receive(); return; }
         #else
+          #if defined(HAS_RNS) && MCU_VARIANT == MCU_NRF52
+            Diagnostics::noteRestart(Diagnostics::RESTART_RADIO);
+          #endif
           hard_reset();
         #endif
       }
@@ -2704,6 +2728,9 @@ void loop() {
     }
 #ifdef HAS_MAP_LISTING
     MapListing::loop();
+#endif
+#ifdef URTN_DIAGNOSTICS
+    Diagnostics::loop();
 #endif
   }
 #endif

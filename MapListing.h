@@ -90,6 +90,8 @@ static std::string describe() {
   info.bandwidth = lora_bw;
   info.sf        = lora_sf;
   info.cr        = lora_cr;
+  info.destination_cost  = RNS::Transport::stamp_destination_cost();
+  info.path_request_cost = RNS::Transport::stamp_pr_cost();
   return MapAnnounce::packInfo(info);
 }
 

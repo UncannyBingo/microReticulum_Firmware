@@ -20,7 +20,6 @@
 // on a computer against the Python code: tests/test_map_announce.py
 
 #include <SHA256.h>
-#include <HKDF.h>
 
 #include <stdint.h>
 #include <string.h>
@@ -29,7 +28,6 @@
 namespace MapAnnounce {
 
 const uint8_t  STAMP_COST       = 16;   // leading zero bits; Python RNS's default
-const uint8_t  WORKBLOCK_ROUNDS = 20;
 const size_t   STAMP_SIZE       = 32;
 const size_t   NAME_MAX_LENGTH  = 40;
 
@@ -52,6 +50,9 @@ struct Info {
   uint32_t    bandwidth = 0;
   uint8_t     sf = 0;
   uint8_t     cr = 0;
+  // What this node requires from others' announces and path requests
+  double      destination_cost = 0;
+  double      path_request_cost = 0;
 };
 
 // Just enough msgpack for packInfo(). Kept out of line to save flash.
@@ -80,15 +81,20 @@ __attribute__((noinline)) inline void packDouble(std::string& out, uint8_t key, 
   for (int shift = 56; shift >= 0; shift -= 8) out += (char)(bits >> shift);
 }
 
+// Reticulum works with stamp costs in steps of 1/256
+inline double quantizeCost(double cost) { return (double)(uint32_t)(cost * 256 + 0.5) / 256; }
+
 inline std::string packInfo(const Info& info) {
   std::string out;
-  out += (char)0x8d;  // map with 13 entries
+  out += (char)0x8f;  // map with 15 entries, the most this kind of header can hold
   packString(out, 0x00, "RNodeInterface");
   packKey(out, 0x01); out += (char)(info.transport ? 0xc3 : 0xc2);
   packKey(out, 0xfe); out += (char)0xc4; out += (char)sizeof(info.transport_id);
   out.append((const char*)info.transport_id, sizeof(info.transport_id));
   packString(out, 0xfd, "microReticulum");
   packString(out, 0xfc, info.version);
+  packDouble(out, 0xfb, quantizeCost(info.destination_cost));
+  packDouble(out, 0xfa, quantizeCost(info.path_request_cost));
   packString(out, 0xff, info.name);
   packDouble(out, 0x03, info.latitude);
   packDouble(out, 0x04, info.longitude);
@@ -109,31 +115,28 @@ inline std::string appData(const std::string& packed, const uint8_t* stamp) {
   return out;
 }
 
-// Finds a proof-of-work stamp a little at a time. The 5 KB work block is
-// hashed as it is generated, and that hash state is reused for every try.
+// Finds a proof-of-work stamp a little at a time: SHA256(SHA256(info) + stamp)
+// has to start with STAMP_COST zero bits. Needs Reticulum 1.6 or newer to check.
 class StampSearch {
 public:
   void start(const std::string& packed, const uint8_t seed[STAMP_SIZE]) {
     SHA256 sha;
     sha.update(packed.data(), packed.size());
-    sha.finalize(_material, sizeof(_material));
+    uint8_t infohash[32];
+    sha.finalize(infohash, sizeof(infohash));
     memcpy(_stamp, seed, STAMP_SIZE);
-    _workblock.reset();
-    _round = 0;
+    _prefix.reset();
+    _prefix.update(infohash, sizeof(infohash));
     _found = false;
   }
 
-  // Does one round of the work block or up to `tries` tries. True once found.
+  // Does up to `tries` tries. True once found.
   bool step(uint32_t tries) {
     if (_found) return true;
-    if (_round < WORKBLOCK_ROUNDS) {
-      addRound();
-      return false;
-    }
     uint8_t hash[32];
     while (tries-- > 0) {
       for (size_t i = 0; i < STAMP_SIZE && ++_stamp[i] == 0; i++) {}
-      SHA256 sha(_workblock);
+      SHA256 sha(_prefix);
       sha.update(_stamp, STAMP_SIZE);
       sha.finalize(hash, sizeof(hash));
       static_assert(STAMP_COST == 16, "the check below is for 16 bits");
@@ -145,24 +148,8 @@ public:
   const uint8_t* stamp() const { return _stamp; }
 
 private:
-  void addRound() {
-    uint8_t salt[32];
-    SHA256 sha;
-    sha.update(_material, sizeof(_material));
-    sha.update(&_round, 1);  // msgpack of a number under 128 is the byte itself
-    sha.finalize(salt, sizeof(salt));
-    HKDF<SHA256> hkdf;
-    hkdf.setKey(_material, sizeof(_material), salt, sizeof(salt));
-    uint8_t block[256];
-    hkdf.extract(block, sizeof(block));
-    _workblock.update(block, sizeof(block));
-    _round++;
-  }
-
-  SHA256  _workblock;
-  uint8_t _material[32];
+  SHA256  _prefix;
   uint8_t _stamp[STAMP_SIZE];
-  uint8_t _round = 0;
   bool    _found = false;
 };
 

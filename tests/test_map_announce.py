@@ -1,7 +1,7 @@
 """Checks MapAnnounce.h against the real Python Reticulum discovery code.
 
 Run from the repository root: python3 -m unittest tests.test_map_announce
-Needs a host C++ compiler, the rns and lxmf packages, and a previous
+Needs a host C++ compiler, the rns package (1.6 or newer), and a previous
 PlatformIO build (for the Crypto library sources).
 """
 import glob
@@ -14,7 +14,7 @@ import unittest
 try:
     import RNS
     import RNS.Discovery as Discovery
-    import LXMF  # noqa: F401  (needed by the discovery handler)
+    import RNS.Stamps  # noqa: F401  (new in 1.6)
 except ImportError:
     RNS = None
 
@@ -36,6 +36,7 @@ int main(int argc, char** argv) {
     for (int n = 0; n < 16; n++) i.transport_id[n] = n + 200;
     i.version = "1.86"; i.name = argv[2];
     i.latitude = atof(argv[3]); i.longitude = atof(argv[4]); i.has_height = argv[5][0]; i.height = atof(argv[5]);
+    i.destination_cost = 23.5; i.path_request_cost = 15.8;
     i.frequency = 869525000; i.bandwidth = 250000; i.sf = 8; i.cr = 5;
     std::string packed = packInfo(i);
     StampSearch s;
@@ -57,7 +58,7 @@ int main(int argc, char** argv) {
 """
 
 
-@unittest.skipUnless(CXX and CRYPTO and RNS, "needs a C++ compiler, rns, lxmf and a PlatformIO build")
+@unittest.skipUnless(CXX and CRYPTO and RNS, "needs a C++ compiler, rns 1.6 and a PlatformIO build")
 class MapAnnounceTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -100,6 +101,14 @@ class MapAnnounceTest(unittest.TestCase):
         self.assertIs(info["transport"], True)
         self.assertEqual(info["transport_id"], bytes(range(200, 216)).hex())
         self.assertGreaterEqual(info["value"], 16)
+        self.assertEqual((info["dst_cost"], info["pr_cost"]),
+                         (RNS.Stamps.quantize_cost(RNS.Transport.DESTINATION_COST), RNS.Stamps.quantize_cost(RNS.Transport.PR_COST)))
+
+    def test_stamp_is_not_the_old_kind(self):
+        # Reticulum 1.6 still accepts stamps made with 20 rounds, but only for now
+        app_data = self.run_cpp("announce", "Shaolink", "38.7", "-9.1", "0")
+        packed, stamp = app_data[1:-32], app_data[-32:]
+        self.assertTrue(RNS.Stamps.stamp_valid(stamp, 16, RNS.Identity.full_hash(packed)))
 
     def test_unset_height_is_left_out(self):
         self.assertIsNone(self.discover(self.run_cpp("announce", "x", "1", "2", ""))[0]["height"])
@@ -114,7 +123,8 @@ class MapAnnounceTest(unittest.TestCase):
 
     def test_longest_announce_fits_in_a_packet(self):
         app_data = self.run_cpp("announce", "N" * 40, "-89.123456", "-179.123456", "1234.5")
-        self.assertLessEqual(19 + 64 + 10 + 10 + 64 + len(app_data), 500)
+        announce_stamp = 18
+        self.assertLessEqual(19 + 64 + 10 + 10 + 64 + len(app_data) + announce_stamp, 500)
 
     def test_numbers(self):
         for text, want in {"38.7139": "38.7139", "38,7139": "38.7139", " -9.1334 ": "-9.1334", "+5": "5", "0": "0",

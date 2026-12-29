@@ -64,6 +64,7 @@
 #define PROV_MAP_LATITUDE       3
 #define PROV_MAP_LONGITUDE      4
 #define PROV_MAP_HEIGHT         5
+#define PROV_MAP_HAS_HEIGHT     6
 
 #define PROV_METRICS_TRANS_ID   1
 #define PROV_METRICS_PROBE_DST  2

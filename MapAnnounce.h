@@ -46,7 +46,8 @@ struct Info {
   std::string name;
   double      latitude = 0;
   double      longitude = 0;
-  double      height = 0;   // 0 means unset
+  bool        has_height = false;
+  double      height = 0;
   uint32_t    frequency = 0;
   uint32_t    bandwidth = 0;
   uint8_t     sf = 0;
@@ -91,7 +92,7 @@ inline std::string packInfo(const Info& info) {
   packString(out, 0xff, info.name);
   packDouble(out, 0x03, info.latitude);
   packDouble(out, 0x04, info.longitude);
-  if (info.height != 0) packDouble(out, 0x05, info.height);
+  if (info.has_height) packDouble(out, 0x05, info.height);
   else { packKey(out, 0x05); out += (char)0xc0; }
   packUint(out, 0x09, info.frequency);
   packUint(out, 0x0a, info.bandwidth);

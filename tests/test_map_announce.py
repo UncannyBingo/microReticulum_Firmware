@@ -35,7 +35,7 @@ int main(int argc, char** argv) {
     i.transport = true;
     for (int n = 0; n < 16; n++) i.transport_id[n] = n + 200;
     i.version = "1.86"; i.name = argv[2];
-    i.latitude = atof(argv[3]); i.longitude = atof(argv[4]); i.height = atof(argv[5]);
+    i.latitude = atof(argv[3]); i.longitude = atof(argv[4]); i.has_height = argv[5][0]; i.height = atof(argv[5]);
     i.frequency = 869525000; i.bandwidth = 250000; i.sf = 8; i.cr = 5;
     std::string packed = packInfo(i);
     StampSearch s;
@@ -102,7 +102,10 @@ class MapAnnounceTest(unittest.TestCase):
         self.assertGreaterEqual(info["value"], 16)
 
     def test_unset_height_is_left_out(self):
-        self.assertIsNone(self.discover(self.run_cpp("announce", "x", "1", "2", "0"))[0]["height"])
+        self.assertIsNone(self.discover(self.run_cpp("announce", "x", "1", "2", ""))[0]["height"])
+
+    def test_height_can_be_zero(self):
+        self.assertEqual(self.discover(self.run_cpp("announce", "x", "1", "2", "0"))[0]["height"], 0.0)
 
     def test_tampered_announce_is_refused(self):
         app_data = bytearray(self.run_cpp("announce", "Shaolink", "38.7", "-9.1", "0"))

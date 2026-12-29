@@ -31,12 +31,13 @@
 
 extern char nomadnet_name[64];
 
-// Settings, owned by Provisioning. 0, 0 means no location; 0 means no height.
+// Settings, owned by Provisioning. 0, 0 means no location.
 bool   map_listed = false;
 char   map_name[MapAnnounce::NAME_MAX_LENGTH + 1] = "";
 double map_latitude = 0;
 double map_longitude = 0;
 double map_height = 0;
+bool   map_has_height = false;
 
 namespace MapListing {
 
@@ -57,6 +58,9 @@ static MapAnnounce::StampSearch search;
 static RNS::Destination destination = {RNS::Type::NONE};
 
 inline bool hasLocation() { return map_latitude != 0 || map_longitude != 0; }
+
+// Heights stored before there was a "Show height" setting count as set
+inline bool hasHeight() { return map_has_height || map_height != 0; }
 
 // The listing's own name, or the NomadNet name if that is empty
 inline std::string name() {
@@ -80,6 +84,7 @@ static std::string describe() {
   info.name      = name();
   info.latitude  = map_latitude;
   info.longitude = map_longitude;
+  info.has_height = hasHeight();
   info.height    = map_height;
   info.frequency = lora_freq;
   info.bandwidth = lora_bw;

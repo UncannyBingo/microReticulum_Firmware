@@ -53,7 +53,8 @@ reboot.
 | Longitude | unset | -180 to 180 |
 | Height (m) | unset | -4000 to 10000 |
 
-0, 0 counts as an unset location, and 0 as an unset height. The admin page
+0, 0 counts as an unset location. A blank height is unset, and 0 is a real
+height, kept apart by the "Show height" setting. The admin page
 refuses to turn listing on without a location; if the Console does it anyway,
 nothing is sent. A node never appears at 0, 0. An empty name means the
 NomadNet name.

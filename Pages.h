@@ -145,7 +145,8 @@ std::string save_map_listing(bool listed, const std::string& name, const std::st
     && settings.field(PROV_NS_MAP, PROV_MAP_NAME, Value(name))
     && settings.field(PROV_NS_MAP, PROV_MAP_LATITUDE, Value(lat))
     && settings.field(PROV_NS_MAP, PROV_MAP_LONGITUDE, Value(lon))
-    && settings.field(PROV_NS_MAP, PROV_MAP_HEIGHT, Value(high));
+    && settings.field(PROV_NS_MAP, PROV_MAP_HEIGHT, Value(high))
+    && settings.field(PROV_NS_MAP, PROV_MAP_HAS_HEIGHT, Value(!height.empty()));
   if (!ok) {
     settings.discard(PROV_NS_MAP);
     return "The node refused these settings.";
@@ -168,7 +169,7 @@ void add_map_page(RNS::Bytes& content, const std::map<String, String>& params) {
   std::string name = map_name;
   std::string latitude = MapListing::hasLocation() ? MapAnnounce::formatNumber(map_latitude) : "";
   std::string longitude = MapListing::hasLocation() ? MapAnnounce::formatNumber(map_longitude) : "";
-  std::string height = (map_height != 0) ? MapAnnounce::formatNumber(map_height) : "";
+  std::string height = MapListing::hasHeight() ? MapAnnounce::formatNumber(map_height) : "";
 
   content << "> Map Listing\n\n";
   if (params.count("var_save")) {

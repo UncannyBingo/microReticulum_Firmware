@@ -81,6 +81,7 @@ extern char map_name[41];
 extern double map_latitude;
 extern double map_longitude;
 extern double map_height;
+extern bool map_has_height;
 #endif
 extern float battery_voltage;
 extern float battery_percent;
@@ -277,6 +278,9 @@ static void register_provisioning_namespaces() {
       .field_float("Height (m)", PROV_MAP_HEIGHT, FF_LIVE_APPLY, map_height, -4000.0, 10000.0,
         [](const Value& v) { map_height = v.as_float(); return true; },
         []() { return map_height; })
+      .field_bool("Show height", PROV_MAP_HAS_HEIGHT, FF_LIVE_APPLY, map_has_height,
+        [](const Value& v) { map_has_height = v.as_bool(); return true; },
+        []() { return map_has_height; })
       .end();
 #endif
 
